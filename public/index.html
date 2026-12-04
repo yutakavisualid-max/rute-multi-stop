@@ -1,0 +1,543 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UrutJalur — Rute Multi Stop Fleksibel</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #18202c;
+      --muted: #5c687a;
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --border: #dce2ea;
+      --warn-bg: #fef9c3;
+      --warn-text: #854d0e;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+    }
+    header span {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 16px auto;
+      padding: 0 14px;
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 16px;
+    }
+    @media (max-width: 860px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 13px;
+      font-family: inherit;
+      margin-bottom: 10px;
+    }
+    textarea {
+      min-height: 115px;
+      resize: vertical;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .row > * { flex: 1; min-width: 120px; }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+    button.secondary:hover { background: #cbd5e1; }
+    button.small {
+      padding: 5px 9px;
+      font-size: 12px;
+    }
+    .checkbox-line {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    .checkbox-line input { width: auto; margin: 0; }
+    #map {
+      width: 100%;
+      height: 360px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .summary {
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin-top: 10px;
+      display: none;
+    }
+    .stop-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 8px;
+      background: #fff;
+    }
+    .stop-item.done {
+      opacity: 0.6;
+      background: #f8fafc;
+    }
+    .stop-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-weight: bold;
+      font-size: 13px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: bold;
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-text); }
+    .meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .actions {
+      margin-top: 8px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .status-msg {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>UrutJalur</h1>
+      <span>Rute Multi Stop Fleksibel dari Posisi Mana Saja • Share Loc &amp; Alamat WA</span>
+    </div>
+    <span id="routingInfo">Siap digunakan</span>
+  </header>
+
+  <div class="container">
+    <!-- KOLOM KIRI: INPUT TITIK AWAL, KENDARAAN & DAFTAR TUJUAN -->
+    <div>
+      <div class="card">
+        <h2>1. Titik Awal (Fleksibel) &amp; Kendaraan</h2>
+        <label for="startLabel">Label Titik Awal</label>
+        <input id="startLabel" type="text" value="Lokasi Saya Sekarang" />
+
+        <div class="row">
+          <div>
+            <label for="startLat">Latitude Awal</label>
+            <input id="startLat" type="number" step="any" placeholder="-7.795580" />
+          </div>
+          <div>
+            <label for="startLng">Longitude Awal</label>
+            <input id="startLng" type="number" step="any" placeholder="110.369490" />
+          </div>
+        </div>
+
+        <div class="row" style="margin-bottom: 10px;">
+          <button type="button" class="secondary" id="btnGps">Gunakan Lokasi Saya Sekarang (GPS)</button>
+          <button type="button" class="secondary" id="btnSetMapStart">Set Titik Awal dari Peta</button>
+        </div>
+
+        <label for="vehicleMode">Mode Kendaraan</label>
+        <select id="vehicleMode">
+          <option value="motor">Motor (lincah &amp; akses jalan kecil)</option>
+          <option value="mobil">Mobil</option>
+        </select>
+
+        <div class="checkbox-line" id="narrowRoadWrap">
+          <input id="avoidNarrowRoads" type="checkbox" checked />
+          <label for="avoidNarrowRoads" style="margin:0; font-weight:normal;">
+            Mode Mobil: prioritaskan jalan utama &amp; hindari gang sempit sebisa mungkin
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Paste Share Loc &amp; Teks Alamat dari WA</h2>
+        <textarea
+          id="rawInput"
+          placeholder="Contoh campuran dari WA (1 baris = 1 tujuan):
+Bu Ani - https://maps.app.goo.gl/xxxxx
+Pak Budi - -7.795580, 110.369490
+Jl. Kaliurang Km 5, Sleman"
+        ></textarea>
+        <div class="row">
+          <button type="button" id="btnResolve">1. Deteksi Lokasi</button>
+          <button type="button" id="btnOptimize">2. Urutkan Rute</button>
+        </div>
+        <div class="status-msg" id="statusMsg"></div>
+      </div>
+    </div>
+
+    <!-- KOLOM KANAN: PETA & DAFTAR URUTAN RUTE -->
+    <div>
+      <div class="card">
+        <h2>3. Peta &amp; Ringkasan Rute</h2>
+        <div id="map"></div>
+        <div class="summary" id="summaryBox"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+          <h2 style="margin:0; border:none; padding:0;">4. Urutan Pemberhentian</h2>
+          <button type="button" class="secondary small" id="btnRecalculateNow">
+            Hitung Ulang dari Posisiku
+          </button>
+        </div>
+        <div id="stopsList">
+          <div class="meta">Belum ada titik tujuan. Tempel share loc atau alamat lalu klik "Deteksi Lokasi".</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script>
+    const map = L.map('map').setView([-7.7956, 110.3695], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    let stops = [];
+    let markersLayer = L.layerGroup().addTo(map);
+    let routeLine = null;
+    let pickStartFromMap = false;
+
+    const el = (id) => document.getElementById(id);
+
+    function setStatus(msg) {
+      el('statusMsg').textContent = msg;
+    }
+
+    function formatDistance(meters) {
+      if (!meters && meters !== 0) return '-';
+      return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`;
+    }
+
+    function formatDuration(seconds) {
+      if (!seconds && seconds !== 0) return '-';
+      const mins = Math.round(seconds / 60);
+      if (mins < 60) return `${mins} mnt`;
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return `${h} jam ${m} mnt`;
+    }
+
+    function getStartPoint() {
+      const lat = parseFloat(el('startLat').value);
+      const lng = parseFloat(el('startLng').value);
+      const label = el('startLabel').value.trim() || 'Titik Awal';
+      if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
+      return { lat, lng, label };
+    }
+
+    function useCurrentGps(callback) {
+      if (!navigator.geolocation) {
+        alert('Browser tidak mendukung GPS / Geolocation.');
+        return;
+      }
+      setStatus('Mengambil lokasi GPS Anda saat ini...');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          el('startLat').value = pos.coords.latitude.toFixed(6);
+          el('startLng').value = pos.coords.longitude.toFixed(6);
+          if (!el('startLabel').value.trim()) {
+            el('startLabel').value = 'Lokasi Saya Sekarang';
+          }
+          map.setView([pos.coords.latitude, pos.coords.longitude], 14);
+          renderMap();
+          setStatus('Lokasi GPS berhasil diambil.');
+          if (typeof callback === 'function') callback();
+        },
+        (err) => {
+          setStatus(`Gagal ambil GPS: ${err.message}. Anda bisa isi koordinat atau klik peta.`);
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    map.on('click', (e) => {
+      if (!pickStartFromMap) return;
+      el('startLat').value = e.latlng.lat.toFixed(6);
+      el('startLng').value = e.latlng.lng.toFixed(6);
+      el('startLabel').value = 'Titik Awal (Pilihan Peta)';
+      pickStartFromMap = false;
+      setStatus('Titik awal diperbarui dari peta.');
+      renderMap();
+    });
+
+    function renderMap() {
+      markersLayer.clearLayers();
+      if (routeLine) {
+        map.removeLayer(routeLine);
+        routeLine = null;
+      }
+
+      const latlngs = [];
+      const start = getStartPoint();
+      if (start) {
+        L.circleMarker([start.lat, start.lng], {
+          radius: 9,
+          color: '#0f766e',
+          fillColor: '#14b8a6',
+          fillOpacity: 0.9
+        })
+          .bindPopup(`<b>START:</b> ${start.label}`)
+          .addTo(markersLayer);
+        latlngs.push([start.lat, start.lng]);
+      }
+
+      stops.forEach((s, idx) => {
+        if (typeof s.lat !== 'number' || typeof s.lng !== 'number') return;
+        const orderNum = s.stop_order || idx + 1;
+        L.marker([s.lat, s.lng])
+          .bindPopup(`<b>#${orderNum} ${s.label || 'Tujuan'}</b><br>${s.raw_input || ''}`)
+          .addTo(markersLayer);
+        if (!s.is_completed) {
+          latlngs.push([s.lat, s.lng]);
+        }
+      });
+
+      if (latlngs.length >= 2) {
+        routeLine = L.polyline(latlngs, { color: '#0f766e', weight: 4, dashArray: '6, 6' }).addTo(map);
+        map.fitBounds(routeLine.getBounds(), { padding: [24, 24] });
+      } else if (latlngs.length === 1) {
+        map.setView(latlngs[0], 14);
+      }
+    }
+
+    function renderStops() {
+      const container = el('stopsList');
+      if (!stops.length) {
+        container.innerHTML = '<div class="meta">Belum ada titik tujuan.</div>';
+        renderMap();
+        return;
+      }
+
+      container.innerHTML = stops
+        .map((s, idx) => {
+          const orderNum = s.stop_order || idx + 1;
+          const title = s.label || `Tujuan ${orderNum}`;
+          const hasCoords = typeof s.lat === 'number' && typeof s.lng === 'number';
+          const mapsUrl = hasCoords
+            ? `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=${
+                el('vehicleMode').value === 'mobil' ? 'driving' : 'two-wheeler'
+              }`
+            : '#';
+
+          return `
+            <div class="stop-item ${s.is_completed ? 'done' : ''}">
+              <div class="stop-header">
+                <span>#${orderNum} — ${title}</span>
+                <span class="badge ${s.is_verified ? 'ok' : 'warn'}">
+                  ${s.is_verified ? 'Pin Akurat' : 'Cek Pin Alamat'}
+                </span>
+              </div>
+              <div class="meta">${s.raw_input || ''}</div>
+              ${
+                s.leg_distance_meters
+                  ? `<div class="meta">Dari titik sebelumnya: <b>${formatDistance(s.leg_distance_meters)}</b> (~${formatDuration(s.leg_duration_seconds)})</div>`
+                  : ''
+              }
+              ${s.error ? `<div class="meta" style="color:#b91c1c;">${s.error}</div>` : ''}
+              <div class="actions">
+                ${
+                  hasCoords
+                    ? `<a href="${mapsUrl}" target="_blank" rel="noopener"><button type="button" class="small">Buka di Maps</button></a>`
+                    : ''
+                }
+                <button type="button" class="secondary small" onclick="toggleDone(${idx})">
+                  ${s.is_completed ? 'Batalkan Selesai' : 'Tandai Selesai'}
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      renderMap();
+    }
+
+    window.toggleDone = function (idx) {
+      stops[idx].is_completed = !stops[idx].is_completed;
+      renderStops();
+    };
+
+    el('btnGps').addEventListener('click', () => useCurrentGps());
+
+    el('btnSetMapStart').addEventListener('click', () => {
+      pickStartFromMap = true;
+      setStatus('Klik di mana saja pada peta untuk menentukan titik awal.');
+    });
+
+    el('btnResolve').addEventListener('click', async () => {
+      const rawText = el('rawInput').value.trim();
+      if (!rawText) {
+        alert('Tempel dulu daftar share loc atau alamat dari WA.');
+        return;
+      }
+      setStatus('Mendeteksi koordinat share loc & alamat...');
+      try {
+        const res = await fetch('/api/resolve-inputs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rawText })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Gagal memproses input');
+        stops = (data.items || []).map((item, i) => ({
+          ...item,
+          id: `local-${Date.now()}-${i}`,
+          is_completed: false
+        }));
+        renderStops();
+        setStatus(`Berhasil mendeteksi ${stops.length} baris. Klik "Urutkan Rute" untuk menyusun urutan.`);
+      } catch (err) {
+        setStatus(`Error: ${err.message}`);
+      }
+    });
+
+    async function optimizeNow() {
+      const start = getStartPoint();
+      if (!start) {
+        alert('Isi titik awal dulu (klik "Gunakan Lokasi Saya Sekarang (GPS)" atau isi koordinat / klik peta).');
+        return;
+      }
+      const validStops = stops.filter(
+        (s) => !s.is_completed && typeof s.lat === 'number' && typeof s.lng === 'number'
+      );
+      if (!validStops.length) {
+        alert('Belum ada titik tujuan berkoordinat yang aktif.');
+        return;
+      }
+
+      setStatus('Menghitung urutan rute terbaik tanpa bolak-balik...');
+      try {
+        const res = await fetch('/api/optimize-route', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            start,
+            vehicleMode: el('vehicleMode').value,
+            avoidNarrowRoads: el('avoidNarrowRoads').checked,
+            stops
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Gagal mengurutkan rute');
+
+        const doneStops = stops.filter((s) => s.is_completed);
+        stops = [...data.stops, ...doneStops];
+
+        el('routingInfo').textContent = `Mode: ${data.vehicleMode.toUpperCase()} (${data.routingSource})`;
+        const sumBox = el('summaryBox');
+        sumBox.style.display = 'block';
+        sumBox.innerHTML = `
+          <b>Total Estimasi Rute Aktif:</b> ${formatDistance(data.totalDistanceMeters)}
+          • <b>Waktu:</b> ~${formatDuration(data.totalDurationSeconds)}
+          • <b>Jumlah Stop:</b> ${data.stops.length} titik
+        `;
+        renderStops();
+        setStatus('Urutan rute siap diikuti!');
+      } catch (err) {
+        setStatus(`Error: ${err.message}`);
+      }
+    }
+
+    el('btnOptimize').addEventListener('click', optimizeNow);
+
+    el('btnRecalculateNow').addEventListener('click', () => {
+      useCurrentGps(() => optimizeNow());
+    });
+  </script>
+</body>
+</html>
