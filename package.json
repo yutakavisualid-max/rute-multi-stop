@@ -1,8 +1,7 @@
-﻿{
+{
   "name": "rute-multi-stop",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "SaaS web multi-stop route planner with flexible start point and WA share loc / address parser",
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0"
   }
